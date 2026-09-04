@@ -1,19 +1,19 @@
 {
-    "score": 0.6228027385502721,
+    "score": 0.6664469028875766,
     "component_scores": {
-        "sentiment-en-AU": 0.6736842105263158,
-        "sentiment-en-UK": 0.8364485981308412,
-        "sarcasm-en-AU": 0.5889212827988338,
-        "sarcasm-en-UK": 0.39215686274509803
+        "sentiment-en-AU": 0.7958115183246073,
+        "sentiment-en-UK": 0.9019607843137255,
+        "sarcasm-en-AU": 0.6290322580645161,
+        "sarcasm-en-UK": 0.3389830508474576
     },
     "thresholds": {
         "sentiment": {
-            "en-AU": 0.36,
-            "en-UK": 0.615
+            "en-AU": 0.41000000000000003,
+            "en-UK": 0.795
         },
         "sarcasm": {
-            "en-AU": 0.505,
-            "en-UK": 0.61
+            "en-AU": 0.62,
+            "en-UK": 0.65
         }
     }
 }
