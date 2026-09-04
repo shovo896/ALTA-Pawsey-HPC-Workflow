@@ -1,0 +1,19 @@
+{
+    "score": 0.6141261133600111,
+    "component_scores": {
+        "sentiment-en-AU": 0.6926829268292682,
+        "sentiment-en-UK": 0.7971360381861575,
+        "sarcasm-en-AU": 0.5900621118012422,
+        "sarcasm-en-UK": 0.37662337662337664
+    },
+    "thresholds": {
+        "sentiment": {
+            "en-AU": 0.2,
+            "en-UK": 0.4600000000000001
+        },
+        "sarcasm": {
+            "en-AU": 0.4100000000000001,
+            "en-UK": 0.35000000000000003
+        }
+    }
+}
