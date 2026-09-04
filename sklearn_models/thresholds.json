@@ -1,10 +1,26 @@
 {
     "sentiment": {
-        "threshold": 0.5100000000000001,
-        "validation_accuracy": 0.8837516512549538
+        "global_threshold": 0.4700000000000001,
+        "variety_thresholds": {
+            "en-AU": 0.34,
+            "en-UK": 0.4600000000000001
+        },
+        "validation_f1": 0.8808290155440415,
+        "variety_f1": {
+            "en-AU": 0.825136612021858,
+            "en-UK": 0.9310344827586207
+        }
     },
     "sarcasm": {
-        "threshold": 0.5000000000000001,
-        "validation_accuracy": 0.8388375165125496
+        "global_threshold": 0.2,
+        "variety_thresholds": {
+            "en-AU": 0.21000000000000002,
+            "en-UK": 0.060000000000000005
+        },
+        "validation_f1": 0.5550660792951542,
+        "variety_f1": {
+            "en-AU": 0.6217948717948718,
+            "en-UK": 0.4084507042253521
+        }
     }
 }

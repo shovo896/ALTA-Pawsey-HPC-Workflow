@@ -77,17 +77,13 @@ def build_model():
     )
 
 
-def best_threshold(y_true, probability, metric="accuracy"):
+def best_threshold(y_true, probability):
     best_score = -1.0
     best_value = 0.5
 
     for threshold in np.arange(0.05, 0.96, 0.01):
         prediction = (probability >= threshold).astype(int)
-
-        if metric == "f1":
-            score = f1_score(y_true, prediction)
-        else:
-            score = accuracy_score(y_true, prediction)
+        score = f1_score(y_true, prediction, zero_division=0)
 
         if score > best_score:
             best_score = score
@@ -96,29 +92,64 @@ def best_threshold(y_true, probability, metric="accuracy"):
     return best_value, best_score
 
 
+def variety_f1(y_true, probability, varieties, variety, threshold):
+    mask = varieties == variety
+    prediction = (probability[mask] >= threshold).astype(int)
+    return f1_score(y_true[mask], prediction, zero_division=0)
+
+
 def report_task(task_name, model, train_df, valid_df):
     model.fit(train_df, train_df[task_name])
 
     probability = model.predict_proba(valid_df)[:, 1]
-    threshold, score = best_threshold(
-        valid_df[task_name],
-        probability,
-        metric="accuracy",
-    )
-    prediction = (probability >= threshold).astype(int)
+    global_threshold, global_score = best_threshold(valid_df[task_name], probability)
+    global_prediction = (probability >= global_threshold).astype(int)
+
+    thresholds = {}
+    prediction = np.zeros(len(valid_df), dtype=int)
+    varieties = valid_df["variety"].to_numpy()
+    y_true = valid_df[task_name].to_numpy()
+
+    for variety in sorted(valid_df["variety"].unique()):
+        mask = varieties == variety
+        thresholds[variety], _ = best_threshold(y_true[mask], probability[mask])
+        prediction[mask] = (probability[mask] >= thresholds[variety]).astype(int)
 
     print(f"\n[{task_name}]")
-    print(f"best accuracy threshold: {threshold:.2f}")
+    print(f"best global F1 threshold: {global_threshold:.2f}")
+    print(f"global f1: {global_score:.4f}")
+    print(f"global accuracy: {accuracy_score(valid_df[task_name], global_prediction):.4f}")
+    print(f"per-variety thresholds: {thresholds}")
     print(f"accuracy: {accuracy_score(valid_df[task_name], prediction):.4f}")
-    print(f"f1: {f1_score(valid_df[task_name], prediction):.4f}")
+    print(f"f1: {f1_score(valid_df[task_name], prediction, zero_division=0):.4f}")
     print("confusion matrix:")
     print(confusion_matrix(valid_df[task_name], prediction))
-    print(classification_report(valid_df[task_name], prediction, digits=4))
+    print(
+        classification_report(
+            valid_df[task_name],
+            prediction,
+            digits=4,
+            zero_division=0,
+        )
+    )
+
+    variety_scores = {}
+    for variety in sorted(valid_df["variety"].unique()):
+        variety_scores[variety] = variety_f1(
+            y_true,
+            probability,
+            varieties,
+            variety,
+            thresholds[variety],
+        )
+        print(f"f1-{task_name}-{variety}: {variety_scores[variety]:.4f}")
 
     return {
         "model": model,
-        "threshold": threshold,
-        "validation_accuracy": float(score),
+        "global_threshold": global_threshold,
+        "variety_thresholds": thresholds,
+        "validation_f1": float(f1_score(valid_df[task_name], prediction, zero_division=0)),
+        "variety_f1": variety_scores,
     }
 
 
@@ -147,8 +178,10 @@ def main():
             valid_df,
         )
         results[task_name] = {
-            "threshold": result["threshold"],
-            "validation_accuracy": result["validation_accuracy"],
+            "global_threshold": result["global_threshold"],
+            "variety_thresholds": result["variety_thresholds"],
+            "validation_f1": result["validation_f1"],
+            "variety_f1": result["variety_f1"],
         }
         joblib.dump(
             result["model"],
@@ -158,6 +191,15 @@ def main():
     with open(OUTPUT_DIR / "thresholds.json", "w", encoding="utf-8") as file:
         json.dump(results, file, indent=4)
 
+    leaderboard_score = np.mean(
+        [
+            results["sentiment"]["variety_f1"]["en-AU"],
+            results["sentiment"]["variety_f1"]["en-UK"],
+            results["sarcasm"]["variety_f1"]["en-AU"],
+            results["sarcasm"]["variety_f1"]["en-UK"],
+        ]
+    )
+    print(f"\nLeaderboard-style average F1: {leaderboard_score:.4f}")
     print("\nSaved models to:", OUTPUT_DIR)
 
 
