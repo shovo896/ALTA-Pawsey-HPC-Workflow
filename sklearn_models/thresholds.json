@@ -1,0 +1,10 @@
+{
+    "sentiment": {
+        "threshold": 0.5100000000000001,
+        "validation_accuracy": 0.8837516512549538
+    },
+    "sarcasm": {
+        "threshold": 0.5000000000000001,
+        "validation_accuracy": 0.8388375165125496
+    }
+}
