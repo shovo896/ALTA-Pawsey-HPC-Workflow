@@ -1,0 +1,20 @@
+{
+    "thresholds": {
+        "sentiment": {
+            "en-AU": 0.8999999999999996,
+            "en-UK": 0.9299999999999996
+        },
+        "sarcasm": {
+            "en-AU": 0.07499999999999998,
+            "en-UK": 0.5899999999999997
+        }
+    },
+    "component_scores": {
+        "f1-sentiment-en-AU": 0.8,
+        "f1-sarcasm-en-AU": 0.6136363636363636,
+        "f1-sentiment-en-UK": 0.8755980861244019,
+        "f1-sarcasm-en-UK": 0.41379310344827586
+    },
+    "proxy_score": 0.6757568883022603,
+    "epoch": 8
+}
