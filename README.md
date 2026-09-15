@@ -14,6 +14,13 @@ Remote project:  /scratch/pawsey1001/ashovo/nas-empathy/code/ALTA
 Virtual env:     /software/projects/pawsey1001/ashovo/venvs/nas-empathy
 ```
 
+শুধু documentation-এর demo placeholder (এগুলো real নয়, কাজ করবে না):
+
+```text
+Demo password: DEMO_PASSWORD_DO_NOT_USE
+Demo API key:  DEMO_API_KEY_DO_NOT_USE
+```
+
 `DEMO_PASSWORD_DO_NOT_USE` বা `YOUR_API_KEY_HERE` কখনো real password/API key
 দিয়ে এই file-এ replace করবে না। Password SSH prompt-এ টাইপ করতে হবে।
 
@@ -66,7 +73,7 @@ Local PowerShell-এ চালাও:
 
 ```powershell
 ssh -V
-scp -V
+Get-Command scp
 ```
 
 Version দেখালে SSH ready। `ssh is not recognized` দেখালে Windows-এর
@@ -574,4 +581,3 @@ scp -r ashovo@setonix.pawsey.org.au:/software/projects/pawsey1001/ashovo/results
 - Pawsey PyTorch: https://pawsey.atlassian.net/wiki/spaces/US/pages/51931230/
 - Setonix GPU Slurm examples: https://pawsey.atlassian.net/wiki/spaces/US/pages/51929056/
 - Remote SSH: https://pawsey.atlassian.net/wiki/spaces/US/pages/51931360/
-
