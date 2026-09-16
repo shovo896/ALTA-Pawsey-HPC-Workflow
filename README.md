@@ -404,6 +404,10 @@ This local Windows script automates the interactive workflow:
 - starts the local SSH tunnel;
 - opens `alta_final1.ipynb` in the browser.
 
+The launcher activates the venv and starts Jupyter inside the Pawsey PyTorch
+container. This is important because the venv was created from the container's
+Python, while the login node also has a separate host Python.
+
 Run it from local PowerShell:
 
 ```powershell
@@ -434,6 +438,12 @@ python .\start_pawsey_jupyter.py --partition gpu --time 12:00:00
 
 Stop the launcher with `Ctrl+C`. It will close the tunnel and attempt to
 release the allocation.
+
+If the launcher prints `Remote Jupyter process ended with exit code 1`, make
+sure you are using the current `start_pawsey_jupyter.py` from this repository
+and run it again. The terminal should show a Jupyter URL after the line saying
+that the allocated node is ready. If it fails again, save the complete terminal
+output and inspect the first error printed before the exit-code message.
 
 ## 12. Long training with a batch job
 
@@ -660,4 +670,3 @@ Replace `JOBID` with the actual job number.
 - Pawsey PyTorch: https://pawsey.atlassian.net/wiki/spaces/US/pages/51931230/
 - Setonix GPU Slurm examples: https://pawsey.atlassian.net/wiki/spaces/US/pages/51929056/
 - Pawsey Remote SSH: https://pawsey.atlassian.net/wiki/spaces/US/pages/51931360/
-
