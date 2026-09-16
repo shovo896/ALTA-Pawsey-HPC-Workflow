@@ -514,6 +514,48 @@ scancel JOBID
 The notebook must contain all code needed for non-interactive execution when
 it is run with `nbconvert`.
 
+### Recommended: submit a background job from Windows
+
+For training that must continue after closing the browser, VS Code, or the
+local computer, use the repository's batch helper instead of interactive
+Jupyter:
+
+```powershell
+Set-Location E:\ALTA
+.\submit_pawsey_batch.ps1 -Notebook alta_final1.ipynb
+```
+
+The helper uploads `run_pawsey_batch.slurm` and, when the notebook exists in
+the local repository, uploads the notebook too. If the notebook is not local,
+it assumes that the named notebook already exists in the remote project
+directory. OpenSSH will ask for the Pawsey password; the password is not saved.
+
+The command prints a Slurm job ID. The job runs on the compute node without a
+Jupyter browser or SSH tunnel. Check it from a Pawsey shell:
+
+```bash
+squeue -j JOBID
+tail -f /scratch/pawsey1001/ashovo/nas-empathy/logs/alta-batch-JOBID.out
+```
+
+When it finishes, the executed notebook and files written by the notebook are
+under:
+
+```text
+/software/projects/pawsey1001/ashovo/results/JOBID/
+```
+
+Cancel it only when necessary:
+
+```bash
+scancel JOBID
+```
+
+The batch template requests one GPU and 24 hours. A batch job prevents browser
+and tunnel disconnects, but it cannot prevent a notebook kernel from being
+killed by GPU/CPU out-of-memory. Reduce the model or memory usage separately
+if the log reports OOM.
+
 ## 13. Safe API-key usage
 
 Never hard-code an API key in a notebook, Python file, README, screenshot, or
