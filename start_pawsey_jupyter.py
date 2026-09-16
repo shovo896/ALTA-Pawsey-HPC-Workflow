@@ -44,7 +44,9 @@ DEFAULT_PORT = 8888
 
 NODE_RE = re.compile(r"Nodes\s+(nid\d+)\s+are ready for job", re.IGNORECASE)
 TOKEN_RE = re.compile(
-    r"https?://(?:127\.0\.0\.1|localhost|nid\d+):(?P<port>\d+)/lab\?token=(?P<token>[A-Za-z0-9_-]+)"
+    # Jupyter prints the compute-node URL before the localhost URL.  Only
+    # use the localhost URL to open the browser, after the SSH tunnel exists.
+    r"https?://(?:127\.0\.0\.1|localhost):(?P<port>\d+)/lab\?token=(?P<token>[A-Za-z0-9_-]+)"
 )
 
 
@@ -156,7 +158,10 @@ class Session:
         print(
             f"\nStarting SSH tunnel localhost:{args.port} -> {node}:{args.port}."
         )
-        print("If SSH asks for the Pawsey password again, enter it; keep this process running.")
+        print(
+            "The tunnel will ask for the Pawsey password a second time. "
+            "Type it in this terminal and press Enter; input stays hidden."
+        )
         self.tunnel = subprocess.Popen(
             tunnel_command,
             stdin=None,
