@@ -21,6 +21,7 @@ import shlex
 import shutil
 import signal
 import socket
+import tempfile
 from urllib.parse import quote
 import subprocess
 import sys
@@ -125,6 +126,10 @@ class Session:
         self.tunnel: subprocess.Popen[str] | None = None
         self._tunnel_started = threading.Event()
         self._browser_opened = threading.Event()
+        self._tunnel_forwarded = False
+        self.control_target: str | None = None
+        self.control_dir = tempfile.mkdtemp(prefix="pawsey-alta-")
+        self.control_path = os.path.join(self.control_dir, "control")
 
     def cleanup(self, *_args: object) -> None:
         print("\nStopping tunnel and releasing the GPU allocation...")
@@ -142,6 +147,24 @@ class Session:
             except subprocess.TimeoutExpired:
                 process.kill()
 
+        # Close the local SSH control master if it is still present.
+        if self.control_target:
+            subprocess.run(
+                [
+                    "ssh",
+                    "-S",
+                    self.control_path,
+                    "-O",
+                    "exit",
+                    self.control_target,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+        shutil.rmtree(self.control_dir, ignore_errors=True)
+
     def start_tunnel(self, args: argparse.Namespace, node: str) -> None:
         if self._tunnel_started.is_set():
             return
@@ -150,7 +173,10 @@ class Session:
             "ssh",
             "-o",
             "ExitOnForwardFailure=yes",
-            "-N",
+            "-S",
+            self.control_path,
+            "-O",
+            "forward",
             "-L",
             f"{args.port}:{node}:{args.port}",
             f"{args.user}@{args.host}",
@@ -159,34 +185,43 @@ class Session:
             f"\nStarting SSH tunnel localhost:{args.port} -> {node}:{args.port}."
         )
         print(
-            "The tunnel will ask for the Pawsey password a second time. "
-            "Type it in this terminal and press Enter; input stays hidden."
+            "Using the existing authenticated SSH connection; "
+            "no second password should be required."
         )
-        self.tunnel = subprocess.Popen(
+        result = subprocess.run(
             tunnel_command,
-            stdin=None,
-            stdout=None,
-            stderr=None,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
         )
+        if result.returncode != 0:
+            details = (result.stderr or result.stdout).strip()
+            print(f"SSH port-forward request failed: {details}")
+            return
+
+        self._tunnel_forwarded = True
         self._tunnel_started.set()
 
     def open_browser(self, args: argparse.Namespace, token: str) -> None:
         if self._browser_opened.is_set() or args.no_browser:
             return
 
-        # The tunnel is a second SSH process and may still be waiting for its
-        # password or completing the port-forward handshake.  Do not open the
-        # browser until localhost is actually accepting connections.
+        # Do not open the browser until the port-forward is installed and
+        # localhost is actually accepting connections.
         print("Waiting for the local SSH tunnel to become ready...")
+        if not self._tunnel_forwarded:
+            print(
+                "The SSH port-forward was not installed. "
+                "Check the SSH error printed in the terminal."
+            )
+            return
+
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
-            if self.tunnel is not None and self.tunnel.poll() is not None:
-                print(
-                    "The SSH tunnel closed before localhost became ready. "
-                    "Check the tunnel password/error in the terminal."
-                )
-                return
             try:
                 with socket.create_connection(("127.0.0.1", args.port), timeout=0.5):
                     break
@@ -195,7 +230,7 @@ class Session:
         else:
             print(
                 f"localhost:{args.port} did not become reachable within 60 seconds. "
-                "Enter the tunnel SSH password if prompted, then refresh the browser."
+                "Check the SSH port-forward error in the terminal."
             )
             return
 
@@ -217,8 +252,19 @@ def main() -> int:
     print("SSH password will be requested by OpenSSH and is not stored by this script.\n")
 
     remote_command = build_remote_command(args)
-    ssh_command = ["ssh", "-tt", f"{args.user}@{args.host}", remote_command]
     session = Session()
+    session.control_target = f"{args.user}@{args.host}"
+    ssh_command = [
+        "ssh",
+        "-tt",
+        "-M",
+        "-S",
+        session.control_path,
+        "-o",
+        "ControlPersist=60",
+        session.control_target,
+        remote_command,
+    ]
     signal.signal(signal.SIGINT, session.cleanup)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, session.cleanup)
