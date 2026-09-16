@@ -108,7 +108,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        "salloc -N 1 --gres=gpu:1 --ntasks=1 --cpus-per-task=8 "
+        "salloc -N 1 --gres=gpu:1 --ntasks=1 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
