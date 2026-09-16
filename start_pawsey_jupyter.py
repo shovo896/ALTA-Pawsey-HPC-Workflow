@@ -72,22 +72,35 @@ def build_remote_command(args: argparse.Namespace) -> str:
     kernel_name = "pawsey-pytorch-alta"
     kernel_display = "Python (Pawsey PyTorch/ROCm)"
 
-    inner = " && ".join(
+    # The Pawsey PyTorch module provides a container-aware python3 wrapper.
+    # The venv was created from inside that container, so activate it inside
+    # the container as well.  Calling $VENV/bin/python directly on the host
+    # can select the host Python and fail before Jupyter starts.
+    container_command = " && ".join(
         [
-            f"module load {shell_quote(DEFAULT_PYTORCH_MODULE)}",
-            f"VENV={shell_quote(venv)}",
-            f"PROJECT={shell_quote(project)}",
-            "cd \"$PROJECT\"",
+            f"source {shell_quote(f'{venv}/bin/activate')}",
             (
-                "\"$VENV/bin/python\" -m ipykernel install --user "
+                "python3 -m ipykernel install --user "
                 f"--name {shell_quote(kernel_name)} "
                 f"--display-name {shell_quote(kernel_display)}"
             ),
             (
-                "singularity exec -e \"$SINGULARITY_CONTAINER\" "
-                "\"$VENV/bin/python\" -m jupyter lab "
-                "--no-browser --ip=0.0.0.0 "
+                "python3 -m jupyter lab --no-browser --ip=0.0.0.0 "
                 f"--port={args.port}"
+            ),
+        ]
+    )
+
+    inner = " && ".join(
+        [
+            f"module load {shell_quote(DEFAULT_PYTORCH_MODULE)}",
+            f"cd {shell_quote(project)}",
+            'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
+            'mkdir -p "$TMPDIR"',
+            (
+                "srun -N 1 -n 1 -c 8 --gres=gpu:1 "
+                "singularity exec -e \"$SINGULARITY_CONTAINER\" "
+                f"bash -lc {shell_quote(container_command)}"
             ),
         ]
     )
@@ -95,7 +108,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        "salloc -N 1 --gres=gpu:1 --ntasks=1 "
+        "salloc -N 1 --gres=gpu:1 --ntasks=1 --cpus-per-task=8 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
