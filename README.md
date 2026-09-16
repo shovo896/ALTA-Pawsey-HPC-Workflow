@@ -401,8 +401,12 @@ This local Windows script automates the interactive workflow:
 - registers the PyTorch kernel;
 - starts JupyterLab;
 - detects the allocated node;
-- starts the local SSH tunnel;
+- starts the local SSH tunnel in a separate PowerShell window;
 - opens `alta_final1.ipynb` in the browser.
+
+The default interactive allocation is one GPU on the `gpu` partition for
+24 hours. The exact request is still subject to Pawsey project policy and
+resource availability.
 
 The launcher activates the venv and starts Jupyter inside the Pawsey PyTorch
 container. This is important because the venv was created from the container's
@@ -416,8 +420,8 @@ python .\start_pawsey_jupyter.py
 ```
 
 The script never stores the Pawsey password. OpenSSH may ask for the password
-more than once: once for the server connection and once for the tunnel. Type
-it manually; typed characters remain hidden.
+in the main PowerShell window and may ask again in the separate tunnel window.
+Type it manually; typed characters remain hidden.
 
 Do not run the launcher while another GPU allocation is active. Otherwise a
 second allocation may wait in the queue.
@@ -430,10 +434,10 @@ python .\start_pawsey_jupyter.py --port 8890
 
 The script will use the same alternate port for Jupyter and the tunnel.
 
-For a longer production allocation, if allowed by your project policy:
+For a shorter development allocation:
 
 ```powershell
-python .\start_pawsey_jupyter.py --partition gpu --time 12:00:00
+python .\start_pawsey_jupyter.py --partition gpu-dev --time 04:00:00
 ```
 
 Stop the launcher with `Ctrl+C`. It will close the tunnel and attempt to

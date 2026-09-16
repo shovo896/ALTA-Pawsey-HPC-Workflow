@@ -7,7 +7,7 @@ Run from PowerShell:
 
     python .\start_pawsey_jupyter.py
 
-The script requests one GPU on Setonix's gpu-dev partition, starts JupyterLab
+The script requests one GPU on Setonix's gpu partition, starts JupyterLab
 inside the configured ROCm/PyTorch environment, creates an SSH tunnel to the
 allocated compute node, and opens the notebook in a browser.
 """
@@ -21,7 +21,6 @@ import shlex
 import shutil
 import signal
 import socket
-import tempfile
 from urllib.parse import quote
 import subprocess
 import sys
@@ -34,8 +33,8 @@ DEFAULT_HOST = "setonix.pawsey.org.au"
 DEFAULT_USER = "ashovo"
 DEFAULT_PROJECT = "pawsey1001"
 DEFAULT_ACCOUNT = "pawsey1001-gpu"
-DEFAULT_PARTITION = "gpu-dev"
-DEFAULT_TIME = "04:00:00"
+DEFAULT_PARTITION = "gpu"
+DEFAULT_TIME = "24:00:00"
 DEFAULT_REMOTE_PROJECT = "/scratch/pawsey1001/ashovo/nas-empathy/code/ALTA"
 DEFAULT_VENV = "/software/projects/pawsey1001/ashovo/venvs/nas-empathy"
 DEFAULT_PYTORCH_MODULE = "pytorch/2.7.1-rocm6.3.3"
@@ -127,9 +126,6 @@ class Session:
         self._tunnel_started = threading.Event()
         self._browser_opened = threading.Event()
         self._tunnel_forwarded = False
-        self.control_target: str | None = None
-        self.control_dir = tempfile.mkdtemp(prefix="pawsey-alta-")
-        self.control_path = os.path.join(self.control_dir, "control")
 
     def cleanup(self, *_args: object) -> None:
         print("\nStopping tunnel and releasing the GPU allocation...")
@@ -147,24 +143,6 @@ class Session:
             except subprocess.TimeoutExpired:
                 process.kill()
 
-        # Close the local SSH control master if it is still present.
-        if self.control_target:
-            subprocess.run(
-                [
-                    "ssh",
-                    "-S",
-                    self.control_path,
-                    "-O",
-                    "exit",
-                    self.control_target,
-                ],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
-        shutil.rmtree(self.control_dir, ignore_errors=True)
-
     def start_tunnel(self, args: argparse.Namespace, node: str) -> None:
         if self._tunnel_started.is_set():
             return
@@ -173,10 +151,7 @@ class Session:
             "ssh",
             "-o",
             "ExitOnForwardFailure=yes",
-            "-S",
-            self.control_path,
-            "-O",
-            "forward",
+            "-N",
             "-L",
             f"{args.port}:{node}:{args.port}",
             f"{args.user}@{args.host}",
@@ -185,23 +160,22 @@ class Session:
             f"\nStarting SSH tunnel localhost:{args.port} -> {node}:{args.port}."
         )
         print(
-            "Using the existing authenticated SSH connection; "
-            "no second password should be required."
+            "A separate PowerShell window will open for this tunnel. "
+            "Enter the Pawsey password there if requested."
         )
-        result = subprocess.run(
+        tunnel_options: dict[str, object] = {
+            "stdin": None,
+            "stdout": None,
+            "stderr": None,
+            "text": True,
+        }
+        if os.name == "nt":
+            tunnel_options["creationflags"] = subprocess.CREATE_NEW_CONSOLE
+
+        self.tunnel = subprocess.Popen(
             tunnel_command,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
+            **tunnel_options,
         )
-        if result.returncode != 0:
-            details = (result.stderr or result.stdout).strip()
-            print(f"SSH port-forward request failed: {details}")
-            return
 
         self._tunnel_forwarded = True
         self._tunnel_started.set()
@@ -222,6 +196,12 @@ class Session:
 
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
+            if self.tunnel is not None and self.tunnel.poll() is not None:
+                print(
+                    "The tunnel PowerShell window closed before localhost "
+                    "became reachable. Check its SSH error."
+                )
+                return
             try:
                 with socket.create_connection(("127.0.0.1", args.port), timeout=0.5):
                     break
@@ -230,7 +210,7 @@ class Session:
         else:
             print(
                 f"localhost:{args.port} did not become reachable within 60 seconds. "
-                "Check the SSH port-forward error in the terminal."
+                "Check the tunnel PowerShell window for an SSH error."
             )
             return
 
@@ -253,16 +233,10 @@ def main() -> int:
 
     remote_command = build_remote_command(args)
     session = Session()
-    session.control_target = f"{args.user}@{args.host}"
     ssh_command = [
         "ssh",
         "-tt",
-        "-M",
-        "-S",
-        session.control_path,
-        "-o",
-        "ControlPersist=60",
-        session.control_target,
+        f"{args.user}@{args.host}",
         remote_command,
     ]
     signal.signal(signal.SIGINT, session.cleanup)
