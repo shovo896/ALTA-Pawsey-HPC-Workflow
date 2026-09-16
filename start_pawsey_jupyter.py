@@ -20,6 +20,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 from urllib.parse import quote
 import subprocess
 import sys
@@ -168,6 +169,31 @@ class Session:
     def open_browser(self, args: argparse.Namespace, token: str) -> None:
         if self._browser_opened.is_set() or args.no_browser:
             return
+
+        # The tunnel is a second SSH process and may still be waiting for its
+        # password or completing the port-forward handshake.  Do not open the
+        # browser until localhost is actually accepting connections.
+        print("Waiting for the local SSH tunnel to become ready...")
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if self.tunnel is not None and self.tunnel.poll() is not None:
+                print(
+                    "The SSH tunnel closed before localhost became ready. "
+                    "Check the tunnel password/error in the terminal."
+                )
+                return
+            try:
+                with socket.create_connection(("127.0.0.1", args.port), timeout=0.5):
+                    break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            print(
+                f"localhost:{args.port} did not become reachable within 60 seconds. "
+                "Enter the tunnel SSH password if prompted, then refresh the browser."
+            )
+            return
+
         notebook = quote(args.notebook.lstrip("/\\"), safe="/")
         url = f"http://127.0.0.1:{args.port}/lab/tree/{notebook}?token={token}"
         print(f"\nOpening JupyterLab: {url}")
