@@ -9,7 +9,9 @@ Run from PowerShell:
 
 The script requests one GPU on Setonix's gpu partition, starts JupyterLab
 inside the configured ROCm/PyTorch environment, creates an SSH tunnel to the
-allocated compute node, and opens the notebook in a browser.
+allocated compute node, and opens the notebook in a browser.  Keep the
+launcher PowerShell window open while the session is in use; closing it
+releases the interactive allocation.
 """
 
 from __future__ import annotations
@@ -40,6 +42,18 @@ DEFAULT_VENV = "/software/projects/pawsey1001/ashovo/venvs/nas-empathy"
 DEFAULT_PYTORCH_MODULE = "pytorch/2.7.1-rocm6.3.3"
 DEFAULT_NOTEBOOK = "alta_final1.ipynb"
 DEFAULT_PORT = 8888
+
+# Keep both SSH connections alive during periods when the notebook is idle.
+# This helps with idle-session disconnects but cannot repair a lost network
+# connection automatically when password authentication is being used.
+SSH_KEEPALIVE_OPTIONS = [
+    "-o",
+    "ServerAliveInterval=60",
+    "-o",
+    "ServerAliveCountMax=10",
+    "-o",
+    "TCPKeepAlive=yes",
+]
 
 
 NODE_RE = re.compile(r"Nodes\s+(nid\d+)\s+are ready for job", re.IGNORECASE)
@@ -149,6 +163,7 @@ class Session:
 
         tunnel_command = [
             "ssh",
+            *SSH_KEEPALIVE_OPTIONS,
             "-o",
             "ExitOnForwardFailure=yes",
             "-N",
@@ -235,6 +250,7 @@ def main() -> int:
     session = Session()
     ssh_command = [
         "ssh",
+        *SSH_KEEPALIVE_OPTIONS,
         "-tt",
         f"{args.user}@{args.host}",
         remote_command,

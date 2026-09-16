@@ -423,6 +423,13 @@ The script never stores the Pawsey password. OpenSSH may ask for the password
 in the main PowerShell window and may ask again in the separate tunnel window.
 Type it manually; typed characters remain hidden.
 
+The launcher now enables SSH keepalive messages for both connections. This
+helps prevent an idle tunnel from being dropped, but it cannot repair a lost
+internet connection when password authentication is used. Run the launcher
+from a normal Windows PowerShell/Windows Terminal window and keep that window
+open (it may be minimized); closing the launcher releases the interactive
+allocation.
+
 Do not run the launcher while another GPU allocation is active. Otherwise a
 second allocation may wait in the queue.
 
@@ -442,6 +449,11 @@ python .\start_pawsey_jupyter.py --partition gpu-dev --time 04:00:00
 
 Stop the launcher with `Ctrl+C`. It will close the tunnel and attempt to
 release the allocation.
+
+For a run that must continue even when the browser, VS Code, or local computer
+is closed, use the batch-job workflow in the next section. An interactive
+Jupyter kernel is not a reliable background training service: if the kernel is
+killed by GPU/CPU out-of-memory, the current cell stops.
 
 If the launcher prints `Remote Jupyter process ended with exit code 1`, make
 sure you are using the current `start_pawsey_jupyter.py` from this repository
