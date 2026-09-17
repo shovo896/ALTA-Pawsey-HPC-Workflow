@@ -15,8 +15,13 @@ notebook, a screenshot, or GitHub.
 - `run_pawsey_batch.slurm`: non-interactive GPU batch job.
 - `submit_pawsey_batch.ps1`: uploads the batch file and submits it.
 - `start_pawsey_jupyter.py`: interactive JupyterLab launcher.
+- `pawsey_setup_from_scratch.md`: complete beginner guide from account/project setup to jobs.
 - `README.md`: full project documentation.
 - `local_readme.md`: this local quick guide.
+
+If another person is setting up Pawsey for the first time, start with
+`pawsey_setup_from_scratch.md`, then use this file for the local Windows batch
+workflow.
 
 ## Recommended background workflow
 
