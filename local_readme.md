@@ -15,7 +15,6 @@ notebook, a screenshot, or GitHub.
 - `run_pawsey_batch.slurm`: non-interactive GPU batch job.
 - `submit_pawsey_batch.ps1`: uploads the batch file and submits it.
 - `start_pawsey_jupyter.py`: interactive JupyterLab launcher.
-- `start_pawsey_shared_task.ps1`: one-command launcher for the `rifatreza` shared-task setup.
 - `pawsey_setup_from_scratch.md`: complete beginner guide from account/project setup to jobs.
 - `README.md`: full project documentation.
 - `local_readme.md`: this local quick guide.
@@ -23,25 +22,6 @@ notebook, a screenshot, or GitHub.
 If another person is setting up Pawsey for the first time, start with
 `pawsey_setup_from_scratch.md`, then use this file for the local Windows batch
 workflow.
-
-### One-command interactive launcher for the shared-task setup
-
-From a local PowerShell in `E:\ALTA`, run:
-
-```powershell
-.\start_pawsey_shared_task.ps1
-```
-
-The script requests the GPU allocation, starts JupyterLab on the allocated
-node, opens a separate SSH tunnel window, and opens the notebook in the local
-browser. Enter the Pawsey password when OpenSSH asks for it. Keep both terminal
-windows open while using JupyterLab.
-
-To use a different Pawsey username or notebook:
-
-```powershell
-.\start_pawsey_shared_task.ps1 -PawseyUser "YOUR_USERNAME" -Notebook "YOUR_NOTEBOOK.ipynb"
-```
 
 ## Recommended background workflow
 

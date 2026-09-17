@@ -71,20 +71,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--account", default=os.getenv("PAWSEY_ACCOUNT", DEFAULT_ACCOUNT))
     parser.add_argument("--partition", default=os.getenv("PAWSEY_PARTITION", DEFAULT_PARTITION))
     parser.add_argument("--time", default=os.getenv("PAWSEY_TIME", DEFAULT_TIME))
-    parser.add_argument(
-        "--remote-project",
-        default=os.getenv("PAWSEY_REMOTE_PROJECT", DEFAULT_REMOTE_PROJECT),
-        help="Remote directory containing the notebook and project files.",
-    )
-    parser.add_argument(
-        "--venv",
-        default=os.getenv("PAWSEY_VENV", DEFAULT_VENV),
-        help="Remote virtual-environment path; pass an empty value to use module Python.",
-    )
-    parser.add_argument(
-        "--pytorch-module",
-        default=os.getenv("PAWSEY_PYTORCH_MODULE", DEFAULT_PYTORCH_MODULE),
-    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--notebook", default=DEFAULT_NOTEBOOK)
     parser.add_argument("--no-browser", action="store_true")
@@ -98,8 +84,8 @@ def shell_quote(value: str) -> str:
 
 
 def build_remote_command(args: argparse.Namespace) -> str:
-    venv = args.venv
-    project = args.remote_project
+    venv = DEFAULT_VENV
+    project = DEFAULT_REMOTE_PROJECT
     kernel_name = "pawsey-pytorch-alta"
     kernel_display = "Python (Pawsey PyTorch/ROCm)"
 
@@ -107,13 +93,9 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # The venv was created from inside that container, so activate it inside
     # the container as well.  Calling $VENV/bin/python directly on the host
     # can select the host Python and fail before Jupyter starts.
-    container_steps = []
-    if venv:
-        container_steps.append(
-            f"source {shell_quote(f'{venv}/bin/activate')}"
-        )
-    container_steps.extend(
+    container_command = " && ".join(
         [
+            f"source {shell_quote(f'{venv}/bin/activate')}",
             (
                 "python3 -m ipykernel install --user "
                 f"--name {shell_quote(kernel_name)} "
@@ -125,12 +107,10 @@ def build_remote_command(args: argparse.Namespace) -> str:
             ),
         ]
     )
-    container_command = " && ".join(container_steps)
 
     inner = " && ".join(
         [
-            f"module load {shell_quote(args.pytorch_module)}",
-            f"mkdir -p {shell_quote(project)}",
+            f"module load {shell_quote(DEFAULT_PYTORCH_MODULE)}",
             f"cd {shell_quote(project)}",
             'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
             'mkdir -p "$TMPDIR"',
@@ -145,8 +125,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        f"mkdir -p {shell_quote(project)} && "
-        "salloc -N 1 --gres=gpu:1 "
+        "salloc -N 1 --gres=gpu:1 --ntasks=1 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
