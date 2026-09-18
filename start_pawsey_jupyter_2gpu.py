@@ -42,6 +42,7 @@ DEFAULT_VENV = "/software/projects/pawsey1001/ashovo/venvs/nas-empathy"
 DEFAULT_PYTORCH_MODULE = "pytorch/2.7.1-rocm6.3.3"
 DEFAULT_NOTEBOOK = "alta_v16_MANDATORY_QWEN_pawsey_local14b_2gpu.ipynb"
 DEFAULT_PORT = 8890
+GPU_COUNT = 2
 
 # Keep both SSH connections alive during periods when the notebook is idle.
 # This helps with idle-session disconnects but cannot repair a lost network
@@ -115,7 +116,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
             'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
             'mkdir -p "$TMPDIR"',
             (
-                "srun -N 1 -n 1 -c 8 --gres=gpu:2 "
+                f"srun -N 1 -n 1 -c 8 --gres=gpu:{GPU_COUNT} "
                 "singularity exec -e \"$SINGULARITY_CONTAINER\" "
                 f"bash -lc {shell_quote(container_command)}"
             ),
@@ -125,7 +126,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        "salloc -N 1 --gres=gpu:2 --ntasks=1 "
+        f"salloc -N 1 --gres=gpu:{GPU_COUNT} --ntasks=1 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
