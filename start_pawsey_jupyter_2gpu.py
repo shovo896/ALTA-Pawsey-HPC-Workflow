@@ -40,8 +40,8 @@ DEFAULT_TIME = "24:00:00"
 DEFAULT_REMOTE_PROJECT = "/scratch/pawsey1001/ashovo/nas-empathy/code/ALTA"
 DEFAULT_VENV = "/software/projects/pawsey1001/ashovo/venvs/nas-empathy"
 DEFAULT_PYTORCH_MODULE = "pytorch/2.7.1-rocm6.3.3"
-DEFAULT_NOTEBOOK = "alta_final1.ipynb"
-DEFAULT_PORT = 8888
+DEFAULT_NOTEBOOK = "alta_v16_MANDATORY_QWEN_pawsey_local14b_2gpu.ipynb"
+DEFAULT_PORT = 8890
 
 # Keep both SSH connections alive during periods when the notebook is idle.
 # This helps with idle-session disconnects but cannot repair a lost network
@@ -115,7 +115,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
             'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
             'mkdir -p "$TMPDIR"',
             (
-                "srun -N 1 -n 1 -c 8 --gres=gpu:1 "
+                "srun -N 1 -n 1 -c 8 --gres=gpu:2 "
                 "singularity exec -e \"$SINGULARITY_CONTAINER\" "
                 f"bash -lc {shell_quote(container_command)}"
             ),
@@ -125,7 +125,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        "salloc -N 1 --gres=gpu:1 --ntasks=1 "
+        "salloc -N 1 --gres=gpu:2 --ntasks=1 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
