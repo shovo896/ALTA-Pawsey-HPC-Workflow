@@ -74,6 +74,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--time", default=os.getenv("PAWSEY_TIME", DEFAULT_TIME))
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--notebook", default=DEFAULT_NOTEBOOK)
+    parser.add_argument("--gpus", type=int, default=GPU_COUNT)
     parser.add_argument("--no-browser", action="store_true")
     return parser.parse_args()
 
@@ -116,7 +117,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
             'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
             'mkdir -p "$TMPDIR"',
             (
-                f"srun -N 1 -n 1 -c 8 --gres=gpu:{GPU_COUNT} "
+                f"srun -N 1 -n 1 -c 8 --gres=gpu:{args.gpus} "
                 "singularity exec -e \"$SINGULARITY_CONTAINER\" "
                 f"bash -lc {shell_quote(container_command)}"
             ),
@@ -126,7 +127,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        f"salloc -N 1 --gres=gpu:{GPU_COUNT} --ntasks=1 "
+        f"salloc -N 1 --gres=gpu:{args.gpus} --ntasks=1 "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
@@ -230,8 +231,11 @@ class Session:
             )
             return
 
-        notebook = quote(args.notebook.lstrip("/\\"), safe="/")
-        url = f"http://127.0.0.1:{args.port}/lab/tree/{notebook}?token={token}"
+        if args.notebook:
+            notebook = quote(args.notebook.lstrip("/\\"), safe="/")
+            url = f"http://127.0.0.1:{args.port}/lab/tree/{notebook}?token={token}"
+        else:
+            url = f"http://127.0.0.1:{args.port}/lab?token={token}"
         print(f"\nOpening JupyterLab: {url}")
         time.sleep(1)
         webbrowser.open(url)
@@ -244,7 +248,9 @@ def main() -> int:
         print("OpenSSH was not found on PATH. Install/enable Windows OpenSSH first.", file=sys.stderr)
         return 2
 
-    print(f"Requesting {args.partition} GPU time: {args.time}")
+    print(
+        f"Requesting {args.gpus} GPU(s) on {args.partition} for {args.time}"
+    )
     print("SSH password will be requested by OpenSSH and is not stored by this script.\n")
 
     remote_command = build_remote_command(args)
