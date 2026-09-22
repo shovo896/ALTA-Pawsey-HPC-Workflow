@@ -9,7 +9,7 @@ import start_pawsey_jupyter_2gpu as launcher
 
 launcher.GPU_COUNT = 4
 launcher.DEFAULT_NOTEBOOK = (
-    "c:\Users\Shuvo\Downloads\alta_v25_bigjump_sourceaware_qwenteacher.ipynb"
+    "alta_v25_bigjump_sourceaware_qwenteacher.ipynb"
 )
 launcher.DEFAULT_PORT = 8891
 
