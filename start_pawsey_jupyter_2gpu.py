@@ -117,7 +117,9 @@ def build_remote_command(args: argparse.Namespace) -> str:
             'export TMPDIR="/tmp/${USER}-${SLURM_JOB_ID}"',
             'mkdir -p "$TMPDIR"',
             (
-                f"srun -N 1 -n 1 -c 8 --gres=gpu:{args.gpus} "
+                f"srun -N 1 -n 1 -c {8 * args.gpus} "
+                f"--gres=gpu:{args.gpus} "
+                f"--gpus-per-task={args.gpus} --gpu-bind=closest "
                 "singularity exec -e \"$SINGULARITY_CONTAINER\" "
                 f"bash -lc {shell_quote(container_command)}"
             ),
@@ -127,7 +129,7 @@ def build_remote_command(args: argparse.Namespace) -> str:
     # salloc runs the command on the allocated compute node.  The outer
     # bash -lc loads modules and keeps the complete environment in one job.
     return (
-        f"salloc -N 1 --gres=gpu:{args.gpus} --ntasks=1 "
+        f"salloc -N 1 --gres=gpu:{args.gpus} --ntasks={args.gpus} "
         f"-A {shell_quote(args.account)} "
         f"--partition={shell_quote(args.partition)} "
         f"--time={shell_quote(args.time)} "
