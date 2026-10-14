@@ -1,0 +1,5 @@
+split,target,silhouette_pca,n
+train,variety,0.054010696709156036,900
+valid,variety,0.05920009687542915,757
+train,sarcasm,0.08602739870548248,900
+valid,sarcasm,0.1350531280040741,757

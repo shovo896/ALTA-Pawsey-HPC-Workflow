@@ -1,0 +1,5 @@
+split,pair_type,mean_cosine,pairs
+train,same_label,0.948480486869812,282706
+train,different_label,0.9436669945716858,121844
+valid,same_label,0.9425008296966553,200244
+valid,different_label,0.9297046661376953,85902
