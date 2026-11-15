@@ -45,15 +45,21 @@ DEFAULT_PORT = 8890
 GPU_COUNT = 2
 
 # Keep both SSH connections alive during periods when the notebook is idle.
-# This helps with idle-session disconnects but cannot repair a lost network
-# connection automatically when password authentication is being used.
+# IPQoS=none avoids some networks dropping the default interactive SSH QoS.
+# The Windows tunnel is additionally restarted after a transient reset.
 SSH_KEEPALIVE_OPTIONS = [
     "-o",
-    "ServerAliveInterval=60",
+    "ServerAliveInterval=20",
     "-o",
-    "ServerAliveCountMax=10",
+    "ServerAliveCountMax=90",
     "-o",
     "TCPKeepAlive=yes",
+    "-o",
+    "IPQoS=none",
+    "-o",
+    "ConnectTimeout=30",
+    "-o",
+    "ConnectionAttempts=3",
 ]
 
 
@@ -182,19 +188,28 @@ class Session:
             "A separate PowerShell window will open for this tunnel. "
             "Enter the Pawsey password there if requested."
         )
-        tunnel_options: dict[str, object] = {
-            "stdin": None,
-            "stdout": None,
-            "stderr": None,
-            "text": True,
-        }
+        tunnel_options: dict[str, object] = {"stdin": None, "stdout": None, "stderr": None, "text": True}
         if os.name == "nt":
             tunnel_options["creationflags"] = subprocess.CREATE_NEW_CONSOLE
-
-        self.tunnel = subprocess.Popen(
-            tunnel_command,
-            **tunnel_options,
-        )
+            # A tunnel reset is common on Wi-Fi/mobile networks.  Keep the
+            # PowerShell window open and reconnect after a short delay.  SSH
+            # keys make this completely unattended; password authentication
+            # will prompt again only after an actual reconnect.
+            quoted = subprocess.list2cmdline(tunnel_command)
+            retry_command = (
+                "$ErrorActionPreference='Continue'; "
+                "while ($true) { "
+                f"& {quoted}; $exitCode=$LASTEXITCODE; "
+                "Write-Host \"Tunnel stopped (exit $exitCode). Retrying in 10 seconds...\" -ForegroundColor Yellow; "
+                "Start-Sleep -Seconds 10 "
+                "}"
+            )
+            self.tunnel = subprocess.Popen(
+                ["powershell", "-NoLogo", "-NoExit", "-Command", retry_command],
+                **tunnel_options,
+            )
+        else:
+            self.tunnel = subprocess.Popen(tunnel_command, **tunnel_options)
 
         self._tunnel_forwarded = True
         self._tunnel_started.set()
